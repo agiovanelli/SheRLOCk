@@ -45,6 +45,9 @@ function CompilerActionButton({
 }: CompilerActionButtonProps) {
     const disabled = !availability.enabled || loading
 
+    // Un'azione primaria non disponibile non deve apparire come utilizzabile.
+    const buttonVariant = variant === "default" && disabled && !loading ? "secondary" : variant
+
     const tooltipContent = loading
         ? `${label} in progress...`
         : disabled
@@ -61,7 +64,7 @@ function CompilerActionButton({
                 >
                     <Button
                         type="button"
-                        variant={variant}
+                        variant={buttonVariant}
                         size="sm"
                         disabled={disabled}
                         aria-busy={loading}

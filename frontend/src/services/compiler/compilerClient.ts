@@ -14,7 +14,7 @@ export interface CompilerClientOptions {
 }
 
 // Contratto comune per le operazioni del compilatore, indipendente dal trasporto.
-// TODO: implementare il client concreto durante l'integrazione con il backend Java.
+// TODO: collegare il client definitivo quando tutte le operazioni saranno disponibili.
 export interface CompilerClient {
     discoverLibraries(
         request: LibraryDiscoveryRequest,

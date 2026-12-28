@@ -115,6 +115,18 @@ export function getCompilerAvailability({
         }
     }
 
+    if (analysisStatus === "PARTIAL") {
+        return {
+            analyze,
+
+            generate: disabled("Full analysis is not available in the preview"),
+
+            run: disabled("Full analysis is not available in the preview"),
+
+            selectedCases: [],
+        }
+    }
+
     if (!isAnalysisSuccessful(analysisStatus, analysis)) {
         return {
             analyze,

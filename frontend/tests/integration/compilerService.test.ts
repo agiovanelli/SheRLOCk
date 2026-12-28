@@ -15,7 +15,7 @@ import { resetStores } from "../helpers/resetStores"
 import { createCompilerClientDouble, deferred } from "../helpers/compilerClientDouble"
 import { createDocumentFixture } from "../fixtures/documentFixture"
 import type { AnalyzeResponse, RunResponse } from "@/types/compiler"
-import { createAnalyzeFixture } from "../fixtures/compilerFixture"
+import { createAnalyzeFixture, createAstPreviewFixture } from "../fixtures/compilerFixture"
 const document = createDocumentFixture()
 const id = document.id
 const analysis = () => useAnalysisStore.getState().reports[id]
@@ -39,6 +39,7 @@ describe("compilerService", () => {
     })
     it("completes analyze, generate and a partial run with real stores", async () => {
         expect(await analyzeDocument(id)).toBe(true)
+        expect(operation()?.analysisStatus).toBe("SUCCESS")
         expect(await generateDocumentTests(id)).toBe(true)
         useGenerationStore
             .getState()
@@ -50,6 +51,25 @@ describe("compilerService", () => {
         ])
         expect(analysis().execution?.results).toHaveLength(2)
         expect(operation()?.status).toBe("success")
+    })
+    it("stores an AST preview but blocks generation and execution", async () => {
+        useCompilerClientStore.getState().setClient(
+            createCompilerClientDouble({
+                async analyze(request) {
+                    return createAstPreviewFixture(request.requestId, document)
+                },
+            }),
+        )
+        expect(await analyzeDocument(id)).toBe(true)
+        expect(analysis().ast?.root?.id).toBe("ast-0")
+        expect(useAnalysisStore.getState().analysisStatuses[id]).toBe("PARTIAL")
+        expect(operation()).toMatchObject({
+            status: "success",
+            analysisStatus: "PARTIAL",
+            message: "Analysis preview completed",
+        })
+        expect(await generateDocumentTests(id)).toBe(false)
+        expect(await runDocumentTests(id)).toBe(false)
     })
     it("blocks generation and execution after invalid source analysis", async () => {
         useCompilerClientStore.getState().setClient(
@@ -63,6 +83,11 @@ describe("compilerService", () => {
         expect(await generateDocumentTests(id)).toBe(false)
         expect(await runDocumentTests(id)).toBe(false)
         expect(useAnalysisStore.getState().analysisStatuses[id]).toBe("INVALID_SOURCE")
+        expect(operation()).toMatchObject({
+            status: "success",
+            analysisStatus: "INVALID_SOURCE",
+            message: "Analysis completed with source errors",
+        })
     })
     it("preserves existing reports when an invalid response arrives", async () => {
         const base = createCompilerClientDouble()

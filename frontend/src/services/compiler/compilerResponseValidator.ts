@@ -28,7 +28,11 @@ export function validateAnalyzeResponse(
         return false
     }
 
-    if (response.status !== "SUCCESS" && response.status !== "INVALID_SOURCE") {
+    if (
+        response.status !== "SUCCESS" &&
+        response.status !== "PARTIAL" &&
+        response.status !== "INVALID_SOURCE"
+    ) {
         return false
     }
 
@@ -62,11 +66,41 @@ export function validateAnalyzeResponse(
                 return false
             }
 
-            if (response.status === "SUCCESS" && phase.status === "FAILED") {
+            if (response.status !== "INVALID_SOURCE" && phase.status === "FAILED") {
                 return false
             }
 
             seen.add(phase.phase)
+        }
+    }
+
+    // Un'anteprima non equivale a un'analisi completa: le fasi rimanenti devono
+    // essere esplicitamente non eseguite e non devono esserci errori.
+    if (response.status === "PARTIAL") {
+        const phases = report.phases
+
+        if (
+            !phases ||
+            phases.length !== ANALYSIS_PHASE_ORDER.length ||
+            !phases.every((phase, index) => phase.phase === ANALYSIS_PHASE_ORDER[index]) ||
+            phases[0].status !== "COMPLETED" ||
+            !phases.some((phase) => phase.status === "NOT_EXECUTED") ||
+            report.diagnostics.some((diagnostic) => diagnostic.severity === "error")
+        ) {
+            return false
+        }
+
+        const firstSkipped = phases.findIndex((phase) => phase.status === "NOT_EXECUTED")
+
+        if (phases.slice(firstSkipped).some((phase) => phase.status !== "NOT_EXECUTED")) {
+            return false
+        }
+
+        if (
+            !response.reports.tokens ||
+            (phases[2].status === "COMPLETED" && !response.reports.ast?.root)
+        ) {
+            return false
         }
     }
 

@@ -30,6 +30,23 @@ export const COMPILER_OPERATION_STATUS_LABELS: Record<CompilerOperationStatus, s
     discarded: "Discarded",
 }
 
+export type CompilerOperationAppearance = CompilerOperationStatus | "source-errors"
+
+// Distingue il completamento della richiesta dalla validità del sorgente.
+export function getCompilerOperationAppearance(
+    operation: CompilerOperation,
+): CompilerOperationAppearance {
+    if (
+        operation.kind === "analyze" &&
+        operation.status === "success" &&
+        operation.analysisStatus === "INVALID_SOURCE"
+    ) {
+        return "source-errors"
+    }
+
+    return operation.status
+}
+
 export function getCompilerOperationDuration(
     operation: CompilerOperation | null,
     now: number,

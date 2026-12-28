@@ -1,10 +1,45 @@
+import { ANALYSIS_PHASE_ORDER } from "@/types/diagnostic"
 import type {
+    AnalysisPhaseResult,
     Diagnostic,
     DiagnosticPhase,
     DiagnosticFilter,
     DiagnosticCategory,
     DiagnosticCategoryFilter,
 } from "@/types/diagnostic"
+
+// Il messaggio riflette le fasi effettivamente completate dal compilatore.
+export function getDiagnosticEmptyMessage(phases?: readonly AnalysisPhaseResult[]) {
+    const allCompleted = ANALYSIS_PHASE_ORDER.every((phase) =>
+        phases?.some((result) => result.phase === phase && result.status === "COMPLETED"),
+    )
+
+    if (allCompleted) {
+        return {
+            showSuccess: true,
+            title: "No problems detected",
+            description: "The analysis completed without reported diagnostics.",
+        }
+    }
+
+    if (
+        phases?.some((result) => result.status === "COMPLETED") &&
+        phases.every((result) => result.status !== "FAILED")
+    ) {
+        return {
+            showSuccess: true,
+            title: "No problems in completed phases",
+            description:
+                "The completed phases reported no diagnostics. The full analysis has not been confirmed.",
+        }
+    }
+
+    return {
+        showSuccess: false,
+        title: "No diagnostics reported",
+        description: "The compiler reported no diagnostics. Check the analysis phase status above.",
+    }
+}
 
 export const EMPTY_DIAGNOSTICS: Diagnostic[] = []
 

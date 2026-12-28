@@ -74,7 +74,7 @@ export type StaticAnalysisKind =
 export type StaticAnalysisReports = Pick<AnalysisReportMap, "diagnostics"> &
     Partial<Pick<AnalysisReportMap, Exclude<StaticAnalysisKind, "diagnostics">>>
 
-export type AnalysisStatus = "SUCCESS" | "INVALID_SOURCE"
+export type AnalysisStatus = "SUCCESS" | "PARTIAL" | "INVALID_SOURCE"
 
 export type AnalyzeRequest = CompilerRequest
 

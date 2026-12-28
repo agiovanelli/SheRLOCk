@@ -6,6 +6,7 @@ import {
 } from "@/services/compiler/compilerResponseValidator"
 import {
     createAnalyzeFixture,
+    createAstPreviewFixture,
     createContextFixture,
     createRunRequestFixture,
     createRunResponseFixture,
@@ -42,6 +43,24 @@ describe("validateAnalyzeResponse", () => {
         response.status = "INVALID_SOURCE"
         response.reports.diagnostics.phases = [{ phase: "semantic", status: "FAILED" }]
         expect(validateAnalyzeResponse(analyzeRequest(), response)).toBe(true)
+    })
+    it("accepts a coherent partial AST preview", () => {
+        expect(validateAnalyzeResponse(analyzeRequest(), createAstPreviewFixture())).toBe(true)
+    })
+    it("rejects a partial response with an AST phase but no AST report", () => {
+        const response = createAstPreviewFixture()
+        delete response.reports.ast
+        expect(validateAnalyzeResponse(analyzeRequest(), response)).toBe(false)
+    })
+    it("rejects a partial response with a failed phase", () => {
+        const response = createAstPreviewFixture()
+        response.reports.diagnostics.phases![1].status = "FAILED"
+        expect(validateAnalyzeResponse(analyzeRequest(), response)).toBe(false)
+    })
+    it("rejects a partial response with a completed phase after a skipped phase", () => {
+        const response = createAstPreviewFixture()
+        response.reports.diagnostics.phases![4].status = "COMPLETED"
+        expect(validateAnalyzeResponse(analyzeRequest(), response)).toBe(false)
     })
     it("rejects a different request", () => {
         expect(validateAnalyzeResponse(analyzeRequest(), createAnalyzeFixture("other"))).toBe(false)

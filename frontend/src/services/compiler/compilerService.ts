@@ -269,13 +269,16 @@ export async function analyzeDocument(documentId: string): Promise<boolean> {
 
         useViewerPreferencesStore.getState().clearExecutionInspection(documentId)
 
-        useCompilerOperationStore.getState().succeedOperation(
-            operation.operationId,
+        const message =
+            response.status === "PARTIAL"
+                ? "Analysis preview completed"
+                : response.status === "SUCCESS"
+                  ? "Analysis completed"
+                  : "Analysis completed with source errors"
 
-            response.status === "SUCCESS"
-                ? "Analysis completed"
-                : "Analysis completed with source errors",
-        )
+        useCompilerOperationStore
+            .getState()
+            .succeedOperation(operation.operationId, message, response.status)
 
         return true
     } catch (error) {

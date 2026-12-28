@@ -7,12 +7,15 @@ import type {
     CompilerOperationError,
 } from "@/types/compilerOperation"
 
+import type { AnalysisStatus } from "@/types/compiler"
+
 type TerminalOperationStatus = Exclude<CompilerOperationStatus, "running">
 
 interface CompilerOperationCompletion {
     status: TerminalOperationStatus
     message?: string
     error?: CompilerOperationError
+    analysisStatus?: AnalysisStatus
 }
 
 // Rappresenta lo stato osservabile dell’operazione, non il suo controller asincrono.
@@ -25,7 +28,11 @@ interface CompilerOperationState {
 
     completeOperation: (operationId: string, completion: CompilerOperationCompletion) => boolean
 
-    succeedOperation: (operationId: string, message?: string) => boolean
+    succeedOperation: (
+        operationId: string,
+        message?: string,
+        analysisStatus?: AnalysisStatus,
+    ) => boolean
 
     failOperation: (operationId: string, error: CompilerOperationError) => boolean
 
@@ -100,16 +107,23 @@ export const useCompilerOperationStore = create<CompilerOperationState>((set, ge
                 message: completion.message,
 
                 error: completion.status === "error" ? completion.error : undefined,
+
+                // Conserva l'esito dell'analisi insieme a quello dell'operazione.
+                analysisStatus:
+                    operation.kind === "analyze" && completion.status === "success"
+                        ? completion.analysisStatus
+                        : undefined,
             },
         })
 
         return true
     },
 
-    succeedOperation: (operationId, message) =>
+    succeedOperation: (operationId, message, analysisStatus) =>
         get().completeOperation(operationId, {
             status: "success",
             message,
+            analysisStatus,
         }),
 
     failOperation: (operationId, error) =>

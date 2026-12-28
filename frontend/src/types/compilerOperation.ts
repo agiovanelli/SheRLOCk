@@ -1,3 +1,5 @@
+import type { AnalysisStatus } from "./compiler"
+
 export type CompilerOperationKind = "analyze" | "generate" | "run"
 
 export type CompilerOperationStatus = "running" | "success" | "error" | "cancelled" | "discarded"
@@ -29,4 +31,6 @@ export interface CompilerOperation {
     message?: string
 
     error?: CompilerOperationError
+
+    analysisStatus?: AnalysisStatus
 }

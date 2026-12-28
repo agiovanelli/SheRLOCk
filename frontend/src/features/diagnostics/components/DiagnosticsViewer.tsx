@@ -1,5 +1,5 @@
 // Presenta gli esiti delle fasi e le segnalazioni del report corrente con filtri indipendenti.
-import { CircleCheck } from "lucide-react"
+import { CircleCheck, CircleHelp } from "lucide-react"
 import { useMemo } from "react"
 
 import { AnalysisViewer } from "@/components/analysis/AnalysisViewer"
@@ -12,7 +12,12 @@ import { AnalysisPhaseSummary } from "./AnalysisPhaseSummary"
 import { useDocumentAnalysis } from "@/hooks/useDocumentAnalysis"
 import { useViewerPreferencesStore } from "@/stores/viewerPreferencesStore"
 
-import { EMPTY_DIAGNOSTICS, filterDiagnostics, sortDiagnostics } from "../utils/diagnosticUtils"
+import {
+    EMPTY_DIAGNOSTICS,
+    filterDiagnostics,
+    getDiagnosticEmptyMessage,
+    sortDiagnostics,
+} from "../utils/diagnosticUtils"
 
 export function DiagnosticsViewer() {
     const { activeDocument, report, currentReport, isStale, hasCurrentReport } =
@@ -23,6 +28,8 @@ export function DiagnosticsViewer() {
     )
 
     const diagnostics = currentReport?.diagnostics ?? EMPTY_DIAGNOSTICS
+
+    const { showSuccess, ...emptyMessage } = getDiagnosticEmptyMessage(currentReport?.phases)
 
     const visibleDiagnostics = useMemo(
         () =>
@@ -48,10 +55,9 @@ export function DiagnosticsViewer() {
                 description: "Analyze the source document to discover errors and warnings.",
             }}
             emptyMessage={{
-                icon: CircleCheck,
-                title: "No problems detected",
-                description: "The analysis completed without reported diagnostics.",
-                iconColor: "text-success",
+                ...emptyMessage,
+                icon: showSuccess ? CircleCheck : CircleHelp,
+                iconColor: showSuccess ? "text-success" : "text-muted-foreground",
             }}
             noMatchesMessage={{
                 title: "No matching diagnostics",

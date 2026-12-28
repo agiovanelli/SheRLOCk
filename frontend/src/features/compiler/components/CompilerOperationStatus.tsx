@@ -11,7 +11,8 @@ import { formatDuration } from "@/lib/formatters"
 
 import { cn } from "@/lib/utils"
 
-import type { CompilerOperationStatus as OperationStatus } from "@/types/compilerOperation"
+import { getCompilerOperationAppearance } from "../utils/compilerOperationUtils"
+import type { CompilerOperationAppearance } from "../utils/compilerOperationUtils"
 
 interface OperationAppearance {
     icon: LucideIcon
@@ -21,7 +22,7 @@ interface OperationAppearance {
     iconClassName?: string
 }
 
-const STATUS_APPEARANCE: Record<OperationStatus, OperationAppearance> = {
+const STATUS_APPEARANCE: Record<CompilerOperationAppearance, OperationAppearance> = {
     running: {
         icon: LoaderCircle,
         className: "text-primary",
@@ -31,6 +32,11 @@ const STATUS_APPEARANCE: Record<OperationStatus, OperationAppearance> = {
     success: {
         icon: CircleCheck,
         className: "text-success",
+    },
+
+    "source-errors": {
+        icon: TriangleAlert,
+        className: "text-warning",
     },
 
     error: {
@@ -68,7 +74,9 @@ export function CompilerOperationStatus() {
             : undefined,
     )
 
-    const appearance = operation ? STATUS_APPEARANCE[operation.status] : IDLE_APPEARANCE
+    const appearance = operation
+        ? STATUS_APPEARANCE[getCompilerOperationAppearance(operation)]
+        : IDLE_APPEARANCE
 
     const Icon = appearance.icon
 

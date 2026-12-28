@@ -6,6 +6,7 @@ import type {
     RunRequest,
     RunResponse,
 } from "@/types/compiler"
+import { ANALYSIS_PHASE_ORDER, type AnalysisPhaseResult } from "@/types/diagnostic"
 import type { FunctionDescriptor } from "@/types/function"
 import type { JarLibrary } from "@/types/library"
 import type { GenerationReport } from "@/types/generation"
@@ -48,6 +49,32 @@ export function createAnalyzeFixture(
                     instructionCount: 1,
                     assertionCount: 1,
                 })),
+            },
+        },
+    }
+}
+export function createAstPreviewFixture(
+    requestId = "request-1",
+    document: SourceDocument = createDocumentFixture(),
+): AnalyzeResponse {
+    const source = { documentId: document.id, sourceContent: document.content }
+
+    return {
+        requestId,
+        status: "PARTIAL",
+        reports: {
+            diagnostics: {
+                ...source,
+                diagnostics: [],
+                phases: ANALYSIS_PHASE_ORDER.map<AnalysisPhaseResult>((phase, index) => ({
+                    phase,
+                    status: index < 3 ? "COMPLETED" : "NOT_EXECUTED",
+                })),
+            },
+            tokens: { ...source, tokens: [] },
+            ast: {
+                ...source,
+                root: { id: "ast-0", kind: "PROGRAM", label: "PROGRAM", children: [] },
             },
         },
     }
