@@ -214,6 +214,29 @@ class CompilerMultipartControllerTest {
     }
 
     @Test
+    void astPreviewReturnsTreeInFrontendContract() throws Exception {
+        String context = CONTEXT.replace("\"sourceContent\":\"\"", "\"sourceContent\":\"TEST \\\"D\\\" AS 1, 1 END\"");
+        var response = send("analyze/ast", json("{\"requestId\":\"req\",\"context\":" + context + "}"));
+        assertEquals(200, response.statusCode(), response.body());
+        JSONAssert.assertEquals("""
+                {"requestId":"req","status":"PARTIAL","reports":{
+                  "ast":{"documentId":"doc","root":{"id":"ast-0","kind":"PROGRAM","label":"PROGRAM",
+                    "range":{"start":{"line":1,"column":1},"end":{"line":1,"column":21}},
+                    "children":[{"kind":"TEST","children":[{"kind":"STRING","value":"D"},
+                      {"kind":"BLOCK","children":[{"kind":"AS","children":[
+                        {"kind":"INTEGER","value":1,"children":[]},{"kind":"INTEGER","value":1,"children":[]}]}]}]}]}},
+                  "diagnostics":{"diagnostics":[],"phases":[
+                    {"phase":"lexical","status":"COMPLETED"},
+                    {"phase":"syntactic","status":"COMPLETED"},
+                    {"phase":"ast","status":"COMPLETED"},
+                    {"phase":"semantic","status":"NOT_EXECUTED"},
+                    {"phase":"control-flow","status":"NOT_EXECUTED"},
+                    {"phase":"data-flow","status":"NOT_EXECUTED"},
+                    {"phase":"test-analysis","status":"NOT_EXECUTED"}]}}}
+                """, response.body(), false);
+    }
+
+    @Test
     void missingAndDuplicateMetadataAreRejected() throws Exception {
         assertBad(send("discover-libraries", library("lib", "data")));
         assertBad(send("discover-libraries", json(DISCOVERY), json(DISCOVERY), library("lib", "data")));

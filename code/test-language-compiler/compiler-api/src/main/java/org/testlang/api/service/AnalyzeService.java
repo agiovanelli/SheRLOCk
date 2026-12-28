@@ -1,7 +1,9 @@
 package org.testlang.api.service;
 
 import org.springframework.stereotype.Service;
+import org.testlang.api.analysis.ASTReportBuilder;
 import org.testlang.api.analysis.LexicalAnalyzer;
+import org.testlang.api.dto.report.ASTReport;
 import org.testlang.api.analysis.SyntacticAnalyzer;
 import org.testlang.api.dto.request.AnalyzeRequest;
 import org.testlang.api.dto.report.DiagnosticReport;
@@ -22,21 +24,30 @@ public class AnalyzeService {
     private final LexicalAnalyzer lexicalAnalyzer;
 
     private final SyntacticAnalyzer syntacticAnalyzer;
+    private final ASTReportBuilder astReportBuilder;
 
-    public AnalyzeService(LexicalAnalyzer lexicalAnalyzer, SyntacticAnalyzer syntacticAnalyzer) {
+    private enum Preview { LEXICAL, SYNTACTIC, AST }
+
+    public AnalyzeService(LexicalAnalyzer lexicalAnalyzer, SyntacticAnalyzer syntacticAnalyzer,
+            ASTReportBuilder astReportBuilder) {
         this.lexicalAnalyzer = lexicalAnalyzer;
         this.syntacticAnalyzer = syntacticAnalyzer;
+        this.astReportBuilder = astReportBuilder;
     }
 
     public AnalyzeResponse previewLexical(CompilerMultipartRequest<AnalyzeRequest> multipart) {
-        return preview(multipart.request(), false);
+        return preview(multipart.request(), Preview.LEXICAL);
     }
 
     public AnalyzeResponse previewSyntactic(CompilerMultipartRequest<AnalyzeRequest> multipart) {
-        return preview(multipart.request(), true);
+        return preview(multipart.request(), Preview.SYNTACTIC);
     }
 
-    private AnalyzeResponse preview(AnalyzeRequest request, boolean includeSyntax) {
+    public AnalyzeResponse previewAst(CompilerMultipartRequest<AnalyzeRequest> multipart) {
+        return preview(multipart.request(), Preview.AST);
+    }
+
+    private AnalyzeResponse preview(AnalyzeRequest request, Preview preview) {
         var source = request.context().source();
 
         // L'analisi lessicale non dipende dalle librerie e non carica codice esterno.
@@ -51,7 +62,8 @@ public class AnalyzeService {
                 ? "Not executed because lexical errors were detected."
                 : "Not available in the lexical preview.";
 
-        boolean syntaxExecuted = includeSyntax && !invalid;
+        ASTReport ast = null;
+        boolean syntaxExecuted = preview != Preview.LEXICAL && !invalid;
         if (syntaxExecuted) {
             var syntactic = syntacticAnalyzer.analyze(lexical);
             allDiagnostics.addAll(syntactic.diagnostics());
@@ -61,11 +73,18 @@ public class AnalyzeService {
             reason = invalid
                     ? "Not executed because syntactic errors were detected."
                     : "Not available in the syntactic preview.";
+
+            if (!invalid && preview == Preview.AST) {
+                ast = astReportBuilder.build(lexical, syntactic);
+                phases.add(new AnalysisPhaseResult(AnalysisPhase.AST, AnalysisPhaseStatus.COMPLETED, null));
+                reason = "Not available in the AST preview.";
+            }
         }
 
         for (AnalysisPhase phase : AnalysisPhase.values()) {
             if (phase != AnalysisPhase.LEXICAL
-                    && (phase != AnalysisPhase.SYNTACTIC || !syntaxExecuted)) {
+                    && (phase != AnalysisPhase.SYNTACTIC || !syntaxExecuted)
+                    && (phase != AnalysisPhase.AST || ast == null)) {
                 phases.add(new AnalysisPhaseResult(phase, AnalysisPhaseStatus.NOT_EXECUTED, reason));
             }
         }
@@ -73,9 +92,9 @@ public class AnalyzeService {
         var diagnostics = new DiagnosticReport(source.documentId(), source.sourceContent(),
                 List.copyOf(allDiagnostics), List.copyOf(phases));
 
-        // TODO: convertire l'AST interno nel report REST e collegare le analisi successive.
+        // TODO: collegare le analisi semantiche e le fasi successive.
         var reports = new StaticAnalysisReports(diagnostics, lexical.tokenReport(),
-                null, null, null, null, null);
+                ast, null, null, null, null);
         return new AnalyzeResponse(request.requestId(),
                 invalid ? AnalysisStatus.INVALID_SOURCE : AnalysisStatus.PARTIAL, reports);
     }

@@ -1,6 +1,7 @@
 package org.testlang.api.service;
 
 import org.junit.jupiter.api.Test;
+import org.testlang.api.analysis.ASTReportBuilder;
 import org.testlang.api.analysis.LexicalAnalyzer;
 import org.testlang.api.analysis.SyntacticAnalyzer;
 import org.testlang.api.dto.common.CompilerContext;
@@ -16,7 +17,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AnalyzeServiceTest {
-    private final AnalyzeService service = new AnalyzeService(new LexicalAnalyzer(), new SyntacticAnalyzer());
+    private final AnalyzeService service = new AnalyzeService(new LexicalAnalyzer(), new SyntacticAnalyzer(), new ASTReportBuilder());
 
     private org.testlang.api.dto.response.AnalyzeResponse preview(String source) {
         return service.previewLexical(request(source));
@@ -93,5 +94,28 @@ class AnalyzeServiceTest {
         assertTrue(phases.stream().skip(1).allMatch(p -> p.status() == AnalysisPhaseStatus.NOT_EXECUTED));
         assertTrue(response.reports().diagnostics().diagnostics().stream()
                 .allMatch(d -> d.phase() == org.testlang.api.dto.report.DiagnosticReport.DiagnosticPhase.LEXICAL));
+    }
+
+    @Test
+    void astPreviewReturnsTreeAndCompletesFirstThreePhases() {
+        var response = service.previewAst(request("TEST \"D\" AS 1, 1 END"));
+        assertEquals(AnalysisStatus.PARTIAL, response.status());
+        var phases = response.reports().diagnostics().phases();
+        assertEquals(List.of(AnalysisPhase.values()), phases.stream().map(p -> p.phase()).toList());
+        assertTrue(phases.stream().limit(3).allMatch(p -> p.status() == AnalysisPhaseStatus.COMPLETED));
+        assertTrue(phases.stream().skip(3).allMatch(p -> p.status() == AnalysisPhaseStatus.NOT_EXECUTED));
+        assertEquals("PROGRAM", response.reports().ast().root().kind());
+        assertTrue(response.reports().diagnostics().diagnostics().isEmpty());
+    }
+
+    @Test
+    void astPreviewOmitsTreeWhenEarlierPhasesFail() {
+        for (String source : List.of("TEST @", "TEST")) {
+            var response = service.previewAst(request(source));
+            assertEquals(AnalysisStatus.INVALID_SOURCE, response.status());
+            assertNull(response.reports().ast());
+            assertEquals(AnalysisPhaseStatus.NOT_EXECUTED,
+                    response.reports().diagnostics().phases().get(2).status());
+        }
     }
 }

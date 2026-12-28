@@ -46,11 +46,18 @@ public class CompilerOperationController {
         return analyzeService.previewLexical(multipartReader.readAnalyze(request.getParts()));
     }
 
-    // Anteprima sintattica: l'AST interno sarà esposto nella fase successiva.
+    // Anteprima sintattica mantenuta per la verifica isolata del parser.
     @PostMapping(path = "/analyze/syntactic", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public AnalyzeResponse previewSyntactic(HttpServletRequest request)
             throws IOException, ServletException {
         return analyzeService.previewSyntactic(multipartReader.readAnalyze(request.getParts()));
+    }
+
+    // Espone il report AST senza abilitare l'analisi completa.
+    @PostMapping(path = "/analyze/ast", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public AnalyzeResponse previewAst(HttpServletRequest request)
+            throws IOException, ServletException {
+        return analyzeService.previewAst(multipartReader.readAnalyze(request.getParts()));
     }
 
     @PostMapping(path = "/analyze", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
