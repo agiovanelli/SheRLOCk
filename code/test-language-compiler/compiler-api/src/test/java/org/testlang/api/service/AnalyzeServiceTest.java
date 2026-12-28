@@ -2,6 +2,7 @@ package org.testlang.api.service;
 
 import org.junit.jupiter.api.Test;
 import org.testlang.api.analysis.LexicalAnalyzer;
+import org.testlang.api.analysis.SyntacticAnalyzer;
 import org.testlang.api.dto.common.CompilerContext;
 import org.testlang.api.dto.common.CompilerSource;
 import org.testlang.api.dto.request.AnalyzeRequest;
@@ -15,11 +16,15 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AnalyzeServiceTest {
-    private final AnalyzeService service = new AnalyzeService(new LexicalAnalyzer());
+    private final AnalyzeService service = new AnalyzeService(new LexicalAnalyzer(), new SyntacticAnalyzer());
 
     private org.testlang.api.dto.response.AnalyzeResponse preview(String source) {
+        return service.previewLexical(request(source));
+    }
+
+    private CompilerMultipartRequest<AnalyzeRequest> request(String source) {
         var context = new CompilerContext(new CompilerSource("doc", "test.tlc", source), List.of(), 0L);
-        return service.previewLexical(new CompilerMultipartRequest<>(new AnalyzeRequest("req", context), List.of()));
+        return new CompilerMultipartRequest<>(new AnalyzeRequest("req", context), List.of());
     }
 
     @Test
@@ -50,5 +55,43 @@ class AnalyzeServiceTest {
                 .allMatch(p -> p.status() == AnalysisPhaseStatus.NOT_EXECUTED));
         assertFalse(response.reports().diagnostics().diagnostics().isEmpty());
         assertFalse(response.reports().tokens().tokens().isEmpty());
+    }
+
+    @Test
+    void validSyntaxCompletesFirstTwoPhasesButRemainsPartial() {
+        var response = service.previewSyntactic(request("TEST \"D\" AS 1, 1 END"));
+        var phases = response.reports().diagnostics().phases();
+        assertEquals(AnalysisStatus.PARTIAL, response.status());
+        assertEquals(List.of(AnalysisPhase.values()), phases.stream().map(p -> p.phase()).toList());
+        assertEquals(AnalysisPhaseStatus.COMPLETED, phases.get(0).status());
+        assertEquals(AnalysisPhaseStatus.COMPLETED, phases.get(1).status());
+        assertTrue(phases.stream().skip(2).allMatch(p -> p.status() == AnalysisPhaseStatus.NOT_EXECUTED));
+        assertTrue(response.reports().diagnostics().diagnostics().isEmpty());
+        assertNull(response.reports().ast());
+        assertFalse(response.reports().tokens().tokens().isEmpty());
+    }
+
+    @Test
+    void invalidSyntaxKeepsTokensAndSkipsLaterPhases() {
+        var response = service.previewSyntactic(request("TEST \"D\" AS 1 1 END"));
+        var phases = response.reports().diagnostics().phases();
+        assertEquals(AnalysisStatus.INVALID_SOURCE, response.status());
+        assertEquals(AnalysisPhaseStatus.COMPLETED, phases.get(0).status());
+        assertEquals(AnalysisPhaseStatus.FAILED, phases.get(1).status());
+        assertTrue(phases.stream().skip(2).allMatch(p -> p.status() == AnalysisPhaseStatus.NOT_EXECUTED));
+        assertEquals("SYNTAX_ERROR", response.reports().diagnostics().diagnostics().getFirst().code());
+        assertFalse(response.reports().tokens().tokens().isEmpty());
+        assertNull(response.reports().ast());
+    }
+
+    @Test
+    void lexicalFailurePreventsSyntacticAnalysis() {
+        var response = service.previewSyntactic(request("TEST @ END"));
+        assertEquals(AnalysisStatus.INVALID_SOURCE, response.status());
+        var phases = response.reports().diagnostics().phases();
+        assertEquals(AnalysisPhaseStatus.FAILED, phases.getFirst().status());
+        assertTrue(phases.stream().skip(1).allMatch(p -> p.status() == AnalysisPhaseStatus.NOT_EXECUTED));
+        assertTrue(response.reports().diagnostics().diagnostics().stream()
+                .allMatch(d -> d.phase() == org.testlang.api.dto.report.DiagnosticReport.DiagnosticPhase.LEXICAL));
     }
 }

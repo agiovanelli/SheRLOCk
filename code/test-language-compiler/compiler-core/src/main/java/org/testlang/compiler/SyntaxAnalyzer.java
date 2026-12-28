@@ -1,6 +1,8 @@
 package org.testlang.compiler;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.function.BiConsumer;
 
 import org.antlr.runtime.ANTLRStringStream;
 import org.antlr.runtime.CommonTokenStream;
@@ -64,9 +66,23 @@ public final class SyntaxAnalyzer {
             );
         }
 
-        // Parser
-        TestLanguageParser parser =
-                new TestLanguageParser(tokens);
+        return parseTokens(tokens, (error, message) -> {});
+    }
+
+    // Riutilizza un flusso già tokenizzato, validato e non ancora consumato dal parser.
+    // Il listener riceve gli errori originali per costruire la diagnostica strutturata.
+    public static Result parseTokens(CommonTokenStream tokens,
+            BiConsumer<RecognitionException, String> errorListener) {
+        Objects.requireNonNull(tokens);
+        Objects.requireNonNull(errorListener);
+
+        TestLanguageParser parser = new TestLanguageParser(tokens) {
+            @Override
+            public void displayRecognitionError(String[] names, RecognitionException error) {
+                super.displayRecognitionError(names, error);
+                errorListener.accept(error, getErrorMessage(error, names));
+            }
+        };
 
         try {
 

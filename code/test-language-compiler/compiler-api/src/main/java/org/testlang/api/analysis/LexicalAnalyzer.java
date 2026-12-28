@@ -48,7 +48,7 @@ public class LexicalAnalyzer {
         }
 
         TokenReport report = new TokenReport(source.documentId(), source.sourceContent(), List.copyOf(tokens));
-        return new LexicalAnalysisResult(report, lexer.diagnostics);
+        return new LexicalAnalysisResult(report, lexer.diagnostics, stream);
     }
 
     private static Map<Integer, String> tokenNames() {

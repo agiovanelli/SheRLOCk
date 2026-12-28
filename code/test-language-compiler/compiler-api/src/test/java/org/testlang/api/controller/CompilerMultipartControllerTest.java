@@ -174,6 +174,46 @@ class CompilerMultipartControllerTest {
     }
 
     @Test
+    void syntacticPreviewCompletesLexicalAndSyntacticPhases() throws Exception {
+        String context = CONTEXT.replace("\"sourceContent\":\"\"", "\"sourceContent\":\"TEST \\\"D\\\" AS 1, 1 END\"");
+        var response = send("analyze/syntactic", json("{\"requestId\":\"req\",\"context\":" + context + "}"));
+        assertEquals(200, response.statusCode(), response.body());
+        JSONAssert.assertEquals("""
+                {"requestId":"req","status":"PARTIAL","reports":{
+                  "diagnostics":{"diagnostics":[],"phases":[
+                    {"phase":"lexical","status":"COMPLETED"},
+                    {"phase":"syntactic","status":"COMPLETED"},
+                    {"phase":"ast","status":"NOT_EXECUTED"},
+                    {"phase":"semantic","status":"NOT_EXECUTED"},
+                    {"phase":"control-flow","status":"NOT_EXECUTED"},
+                    {"phase":"data-flow","status":"NOT_EXECUTED"},
+                    {"phase":"test-analysis","status":"NOT_EXECUTED"}]}}}
+                """, response.body(), false);
+    }
+
+    @Test
+    void syntacticPreviewReportsInvalidSourceAndKeepsTokenReport() throws Exception {
+        String context = CONTEXT.replace("\"sourceContent\":\"\"", "\"sourceContent\":\"TEST\"");
+        var response = send("analyze/syntactic", json("{\"requestId\":\"req\",\"context\":" + context + "}"));
+        assertEquals(200, response.statusCode(), response.body());
+        JSONAssert.assertEquals("""
+                {"requestId":"req","status":"INVALID_SOURCE","reports":{
+                  "diagnostics":{"diagnostics":[{"id":"syntactic-0","code":"SYNTAX_ERROR",
+                    "severity":"error","phase":"syntactic",
+                    "range":{"start":{"line":1,"column":5},"end":{"line":1,"column":5}}}],
+                    "phases":[
+                    {"phase":"lexical","status":"COMPLETED"},
+                    {"phase":"syntactic","status":"FAILED"},
+                    {"phase":"ast","status":"NOT_EXECUTED"},
+                    {"phase":"semantic","status":"NOT_EXECUTED"},
+                    {"phase":"control-flow","status":"NOT_EXECUTED"},
+                    {"phase":"data-flow","status":"NOT_EXECUTED"},
+                    {"phase":"test-analysis","status":"NOT_EXECUTED"}]},
+                  "tokens":{"documentId":"doc","sourceContent":"TEST"}}}
+                """, response.body(), false);
+    }
+
+    @Test
     void missingAndDuplicateMetadataAreRejected() throws Exception {
         assertBad(send("discover-libraries", library("lib", "data")));
         assertBad(send("discover-libraries", json(DISCOVERY), json(DISCOVERY), library("lib", "data")));
